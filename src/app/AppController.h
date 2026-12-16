@@ -89,6 +89,8 @@ public:
                                   const QString &defaultHandle,
                                   int            userId);
     Q_INVOKABLE QVariantMap loadSettings() const;
+    Q_INVOKABLE void submitTotpCode(const QString &code);
+    Q_INVOKABLE void cancelTotp();
 
     // ── Podcasts ─────────────────────────────────────────────
     Q_INVOKABLE void setActivePodcast(const QString &handle);
@@ -143,6 +145,7 @@ signals:
     void episodePublishedOk(const QString &title);
     void lufsTargetChanged();
     void initialAudioFileChanged();
+    void totpRequired(const QString &message);
 
 private:
     void setBusy(bool busy);

@@ -191,6 +191,45 @@ ApplicationWindow {
         }
     }
 
+    Dialog {
+        id: totpDialog
+        title: "Verificación 2FA (TOTP)"
+        modal: true
+        anchors.centerIn: parent
+        width: 360
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        property string hintMessage: "Tu cuenta de KutPod tiene 2FA activado. Ingresa el código de 6 dígitos:"
+
+        onOpened: {
+            totpField.text = ""
+            totpField.forceActiveFocus()
+        }
+        onAccepted: App.submitTotpCode(totpField.text)
+        onRejected: App.cancelTotp()
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 10
+            Label {
+                Layout.fillWidth: true
+                text: totpDialog.hintMessage
+                wrapMode: Text.WordWrap
+                color: theme.textMuted
+                font.pixelSize: 13
+            }
+            TextField {
+                id: totpField
+                Layout.fillWidth: true
+                placeholderText: "000000"
+                maximumLength: 8
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: 18
+                inputMethodHints: Qt.ImhDigitsOnly
+                onAccepted: totpDialog.accept()
+            }
+        }
+    }
+
     Connections {
         target: App
         function onConfiguredChanged() {
@@ -200,6 +239,10 @@ ApplicationWindow {
             if (App.initialAudioFile !== "") {
                 openPublishWithAudio(App.initialAudioFile)
             }
+        }
+        function onTotpRequired(message) {
+            if (message && message.length > 0) totpDialog.hintMessage = message
+            totpDialog.open()
         }
     }
 }

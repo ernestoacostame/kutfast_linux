@@ -38,32 +38,64 @@ void KutPodClient::ensureAuth(std::function<void()> onSuccess)
         onSuccess();
         return;
     }
-    
+
     m_authQueue.append(onSuccess);
     if (m_authenticating) return;
+    performAuthRequest();
+}
+
+void KutPodClient::submitTotpCode(const QString &code)
+{
+    m_pendingTotpCode = code.trimmed();
+    if (!m_authenticating && !m_authQueue.isEmpty()) {
+        performAuthRequest();
+    }
+}
+
+void KutPodClient::cancelTotp()
+{
+    m_pendingTotpCode.clear();
+    m_authQueue.clear();
+}
+
+void KutPodClient::performAuthRequest()
+{
+    if (m_authenticating) return;
     m_authenticating = true;
-    
+
     QNetworkRequest request(QUrl(m_baseUrl + "/auth/login"));
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-    
+
     QJsonObject body;
     body["user"] = m_apiUser;
     body["password"] = m_apiPassword;
-    
+    if (!m_pendingTotpCode.isEmpty()) {
+        body["totp_code"] = m_pendingTotpCode;
+        m_pendingTotpCode.clear();
+    }
+
     QNetworkReply *reply = m_nam->post(request, QJsonDocument(body).toJson());
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         reply->deleteLater();
         m_authenticating = false;
-        
+
+        const QByteArray raw = reply->readAll();
+        const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QJsonDocument doc = QJsonDocument::fromJson(raw);
+
+        if (code == 401 && doc.isObject() && doc.object()["error"].toString() == "totp_required") {
+            const QString msg = doc.object()["message"].toString("Se requiere código 2FA (TOTP).");
+            emit totpRequired(msg);
+            return;
+        }
+
         if (reply->error() != QNetworkReply::NoError) {
             QString err = reply->errorString();
-            int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             emit errorOccurred(QString("Auth error (%1): %2").arg(code).arg(err));
             m_authQueue.clear();
             return;
         }
-        
-        QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+
         if (doc.isObject() && doc.object().contains("token")) {
             m_token = doc.object()["token"].toString();
             auto queue = m_authQueue;

@@ -60,6 +60,11 @@ AppController::AppController(QObject *parent)
         refreshEpisodes();
     });
 
+    connect(m_api, &KutPodClient::totpRequired, this,
+            [this](const QString &msg) {
+        emit totpRequired(msg);
+    });
+
     connect(m_api, &KutPodClient::errorOccurred, this,
             [this](const QString &msg) {
         setBusy(false);
@@ -162,6 +167,19 @@ void AppController::applyApiConfig()
     );
 }
 
+void AppController::submitTotpCode(const QString &code)
+{
+    setBusy(true);
+    m_api->submitTotpCode(code);
+}
+
+void AppController::cancelTotp()
+{
+    setBusy(false);
+    m_api->cancelTotp();
+    setStatus("Autenticación 2FA cancelada.", true);
+}
+
 // ──────────────────────────────────────────────────────────────
 //  Podcasts
 // ──────────────────────────────────────────────────────────────
@@ -193,6 +211,11 @@ void AppController::addPodcast(const QString &name, const QString &handle)
             setStatus(QString("Podcast '%1' añadido.").arg(name));
         }
     }, Qt::SingleShotConnection);
+    connect(m_api, &KutPodClient::totpRequired, this,
+            [this](const QString &msg) {
+        emit totpRequired(msg);
+    });
+
     connect(m_api, &KutPodClient::errorOccurred, this,
             [this](const QString &msg) {
         setBusy(false); setStatus(msg, true);

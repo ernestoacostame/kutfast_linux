@@ -18,6 +18,8 @@ public:
                    const QString &apiPassword);
 
     bool isConfigured() const { return m_configured; }
+    void submitTotpCode(const QString &code);
+    void cancelTotp();
 
     // ── Podcasts ──────────────────────────────────────────
     void fetchPodcasts();
@@ -44,7 +46,8 @@ signals:
     // ── Progreso (upload) ─────────────────────────────────
     void uploadProgress(qint64 bytesSent, qint64 bytesTotal);
 
-    // ── Error ─────────────────────────────────────────────
+    // ── Error / 2FA ───────────────────────────────────────
+    void totpRequired(const QString &message);
     void errorOccurred(const QString &message);
 
 private:
@@ -58,10 +61,12 @@ private:
     QString m_baseUrl;
     QString m_apiUser;
     QString m_apiPassword;
+    QString m_pendingTotpCode;
     QString m_token;
     bool    m_configured = false;
     bool    m_authenticating = false;
     QList<std::function<void()>> m_authQueue;
+    void performAuthRequest();
 
     QNetworkAccessManager *m_nam;
 };
